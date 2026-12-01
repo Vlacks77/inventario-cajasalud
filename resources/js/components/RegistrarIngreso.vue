@@ -138,10 +138,6 @@
               <select v-model="form.ingreso.tipo_ingreso" class="form-select">
                 <option value="compra_local">Compra local</option>
                 <option value="transferencia">Transferencia</option>
-                <option value="transferencia_regional">Transferencia entre regional</option>
-                <option value="donacion">Donación</option>
-                <option value="devolucion">Devolución</option>
-                <option value="otro">Otro</option>
               </select>
             </div>
           </div>
@@ -184,6 +180,9 @@
                       autocomplete="off"
                       @input="buscarProductos(item, indice)"
                       @focus="buscarProductos(item, indice)"
+                      @keydown.down.prevent="moverSeleccionProducto(item, 1)"
+                      @keydown.up.prevent="moverSeleccionProducto(item, -1)"
+                      @keydown.enter.prevent="confirmarProductoEnter(item, indice)"
                       @keydown.escape="cerrarResultados(item)"
                     >
 
@@ -194,11 +193,13 @@
                         :style="item.dropdownStyle"
                       >
                         <button
-                          v-for="producto in item.resultados"
+                          v-for="(producto, idxProd) in item.resultados"
                           :key="producto.id"
                           type="button"
                           class="list-group-item list-group-item-action"
-                          @click="seleccionarProducto(item, producto)"
+                          :class="{ 'active-item': idxProd === (item.indiceActivo || 0) }"
+                          @mouseenter="item.indiceActivo = idxProd"
+                          @click="seleccionarProducto(item, producto, indice)"
                         >
                           <strong>{{ producto.codigo }}</strong> - {{ descripcionProducto(producto) }}
                           <small class="d-block">
@@ -218,19 +219,46 @@
                   <td>{{ item.producto ? formatoFormaUnidad(item.producto.forma_farmaceutica, item.producto.unidad_presentacion) : '—' }}</td>
 
                   <td>
-                    <input v-model.trim="item.lote.codigo_lote" class="form-control form-control-sm" placeholder="Lote o procedencia">
+                    <input
+                      v-model.trim="item.lote.codigo_lote"
+                      :id="`lote-producto-${indice}`"
+                      class="form-control form-control-sm"
+                      placeholder="Lote o procedencia"
+                      @keydown.enter.prevent="confirmarCampoFilaEnter(item, indice, 'lote')"
+                    >
                   </td>
 
                   <td>
-                    <input v-model="item.lote.fecha_vencimiento" type="date" class="form-control form-control-sm">
+                    <input
+                      v-model="item.lote.fecha_vencimiento"
+                      :id="`vencimiento-producto-${indice}`"
+                      type="date"
+                      class="form-control form-control-sm"
+                      @keydown.enter.prevent="confirmarCampoFilaEnter(item, indice, 'vencimiento')"
+                    >
                   </td>
 
                   <td>
-                    <input v-model.number="item.cantidad" type="number" min="1" class="form-control form-control-sm">
+                    <input
+                      v-model.number="item.cantidad"
+                      :id="`cantidad-producto-${indice}`"
+                      type="number"
+                      min="1"
+                      class="form-control form-control-sm"
+                      @keydown.enter.prevent="confirmarCampoFilaEnter(item, indice, 'cantidad')"
+                    >
                   </td>
 
                   <td>
-                    <input v-model.number="item.precio_unitario" type="number" min="0" step="any" class="form-control form-control-sm">
+                    <input
+                      v-model.number="item.precio_unitario"
+                      :id="`precio-producto-${indice}`"
+                      type="number"
+                      min="0"
+                      step="any"
+                      class="form-control form-control-sm"
+                      @keydown.enter.prevent="confirmarCampoFilaEnter(item, indice, 'precio')"
+                    >
                   </td>
 
                   <td class="text-end fw-bold importe-cell">{{ moneda(totalItem(item)) }}</td>
@@ -295,6 +323,7 @@ const nuevoItem = () => ({
   producto: null,
   busqueda: '',
   resultados: [],
+  indiceActivo: 0,
   dropdownStyle: {},
   lote: { codigo_lote: '', fecha_vencimiento: '' },
   cantidad: 1,
@@ -506,6 +535,7 @@ const actualizarPosiciones = () => {
 
 const cerrarResultados = item => {
   item.resultados = [];
+  item.indiceActivo = 0;
   item.dropdownStyle = {};
 };
 
@@ -519,6 +549,7 @@ const buscarProductos = (item, indice) => {
     try {
       const { data } = await axios.get('api/medicamentos', { params: { buscar: item.busqueda } });
       item.resultados = data;
+      item.indiceActivo = 0;
       await posicionarDropdown(item, indice);
     } catch {
       cerrarResultados(item);
@@ -526,11 +557,83 @@ const buscarProductos = (item, indice) => {
   }, 250);
 };
 
-const seleccionarProducto = (item, p) => {
+const moverSeleccionProducto = (item, direccion) => {
+  if (!item.resultados?.length) return;
+  const total = item.resultados.length;
+  item.indiceActivo = ((item.indiceActivo || 0) + direccion + total) % total;
+};
+
+const confirmarProductoEnter = async (item, indice) => {
+  if (item.resultados?.length) {
+    const idx = item.indiceActivo >= 0 && item.indiceActivo < item.resultados.length
+      ? item.indiceActivo
+      : 0;
+    await seleccionarProducto(item, item.resultados[idx], indice);
+    return;
+  }
+
+  // Si escribió rápido y presionó Enter antes de que termine el debounce
+  if (item.busqueda && item.busqueda.length >= 2 && !item.producto_id) {
+    clearTimeout(timer);
+    try {
+      const { data } = await axios.get('api/medicamentos', { params: { buscar: item.busqueda } });
+      item.resultados = data;
+      item.indiceActivo = 0;
+      if (item.resultados.length > 0) {
+        await seleccionarProducto(item, item.resultados[0], indice);
+      }
+    } catch {
+      cerrarResultados(item);
+    }
+    return;
+  }
+
+  // Si ya tenía producto seleccionado, pasa al campo Lote
+  if (item.producto_id) {
+    await nextTick();
+    document.getElementById(`lote-producto-${indice}`)?.focus();
+  }
+};
+
+const seleccionarProducto = async (item, p, indice = null) => {
   item.producto_id = p.id;
   item.producto = p;
   item.busqueda = `${p.codigo} - ${p.nombre}`;
   cerrarResultados(item);
+  if (indice !== null) {
+    await nextTick();
+    document.getElementById(`lote-producto-${indice}`)?.focus();
+  }
+};
+
+const confirmarCampoFilaEnter = async (item, indice, campo) => {
+  if (campo === 'lote') {
+    document.getElementById(`vencimiento-producto-${indice}`)?.focus();
+    return;
+  }
+  if (campo === 'vencimiento') {
+    const el = document.getElementById(`cantidad-producto-${indice}`);
+    el?.focus();
+    el?.select?.();
+    return;
+  }
+  if (campo === 'cantidad') {
+    const el = document.getElementById(`precio-producto-${indice}`);
+    el?.focus();
+    el?.select?.();
+    return;
+  }
+  if (campo === 'precio') {
+    // Al confirmar con Enter en el último campo del ítem, si es la última fila y tiene producto, agrega un nuevo ítem y enfoca su buscador
+    const esUltimaFila = indice === form.value.items.length - 1;
+    if (esUltimaFila && item.producto_id) {
+      agregarItem();
+      await nextTick();
+      document.getElementById(`busqueda-producto-${indice + 1}`)?.focus();
+    } else if (!esUltimaFila) {
+      document.getElementById(`busqueda-producto-${indice + 1}`)?.focus();
+    }
+  }
 };
 
 onMounted(() => {
@@ -834,6 +937,7 @@ const registrar = async () => {
 }
 
 .lista-resultados button:hover,
+.lista-resultados button.active-item,
 .proveedores-resultados button:hover {
   background: #f2f7fa;
   color: var(--csc-blue-dark, #0b3d62);

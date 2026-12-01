@@ -189,6 +189,7 @@ class SalidaService
                 'solicitado_por'     => $datos['solicitado_por'] ?? $salida->solicitado_por,
                 'entregado_a'        => array_key_exists('entregado_a', $datos) ? $datos['entregado_a'] : $salida->entregado_a,
                 'observaciones'      => $observacionesFinal,
+                'editado'            => true,
             ]);
 
             return $salida->load([

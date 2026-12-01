@@ -321,7 +321,7 @@ class CierreMensualController extends Controller
             ->map(function ($lote) {
                 $tipo = in_array($lote->ingreso->tipo_ingreso, ['transferencia', 'transferencia_regional'], true)
                     ? 'Transferencia entre regionales'
-                    : 'Compra local / otro ingreso';
+                    : ($lote->ingreso->tipo_ingreso === 'reembolso' ? 'Compra local (Reembolso)' : 'Compra local / otro ingreso');
 
                 return [
                     'fecha' => $lote->ingreso->fecha_ingreso?->format('Y-m-d'),
@@ -411,14 +411,14 @@ class CierreMensualController extends Controller
                     if($l->es_reembolso) continue;
                     $f=$l->ingreso?->fecha_ingreso;if($f && Carbon::parse($f)->lt($desde)){$saq+=(float)$l->cantidad_inicial;$sai+=(float)$l->importe_total;}
                 }
-                foreach($movSalidas as $s){$f=$s->salida?->fecha_salida;if($f && Carbon::parse($f)->lt($desde)){$q=(float)$s->cantidad;$precio=$s->salida?->tipo_salida==='EGRESO_REEMBOLSO'?(float)($s->precio_unitario_reembolso??0):(float)optional($movLotes->firstWhere('id',$s->lote_id))->precio_unitario;$saq-=$q;$sai-=$q*$precio;}}
+                foreach($movSalidas as $s){$f=$s->salida?->fecha_salida;if($f && Carbon::parse($f)->lt($desde)){if($s->salida?->tipo_salida==='EGRESO_REEMBOLSO') continue;$q=(float)$s->cantidad;$precio=(float)optional($movLotes->firstWhere('id',$s->lote_id))->precio_unitario;$saq-=$q;$sai-=$q*$precio;}}
             }
             $trq=$tri=$clq=$cli=0;
             foreach($movLotes as $l){$f=$l->ingreso?->fecha_ingreso;if(!$f||!Carbon::parse($f)->betweenIncluded($desde,$hasta))continue;
                 if($l->ingreso?->tipo_ingreso === 'apertura') continue;
                 $q=(float)$l->cantidad_inicial;$imp=(float)$l->importe_total;
-                // Reembolso va a la columna Transferencias/Ingresos (mismo criterio contable institucional).
-                if(in_array($l->ingreso->tipo_ingreso,['transferencia','transferencia_regional','reembolso'],true)){$trq+=$q;$tri+=$imp;}else{$clq+=$q;$cli+=$imp;}
+                // Reembolsos y compras locales van a la columna Compras Locales.
+                if(in_array($l->ingreso->tipo_ingreso,['transferencia','transferencia_regional'],true)){$trq+=$q;$tri+=$imp;}else{$clq+=$q;$cli+=$imp;}
             }
             $eq=$ei=0;
             foreach($movSalidas as $s){$f=$s->salida?->fecha_salida;if(!$f||!Carbon::parse($f)->betweenIncluded($desde,$hasta))continue;$q=(float)$s->cantidad;

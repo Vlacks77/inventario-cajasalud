@@ -24,11 +24,15 @@ class IngresoController extends Controller
     public function siguienteNumero(Request $request)
     {
         $fecha = $request->query('fecha', now()->toDateString());
+        $tipo = strtolower(trim((string) $request->query('tipo', '')));
         $year = (int) Carbon::parse($fecha)->year;
         $siguiente = $this->calcularSiguienteNumeroNota($year);
 
+        $esReembolso = ($tipo === 'reembolso');
+        $numeroNota = 'N.º ' . $siguiente . ($esReembolso ? '-RMB' : '');
+
         return response()->json([
-            'numero_nota' => 'N.º ' . $siguiente,
+            'numero_nota' => $numeroNota,
             'correlativo' => $siguiente,
             'gestion'     => $year,
         ]);

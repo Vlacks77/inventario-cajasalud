@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\MedicamentoController;
 use App\Http\Controllers\Api\LoteController;
 use App\Http\Controllers\Api\ReporteController;
 use App\Http\Controllers\Api\ProveedorController;
+use App\Http\Controllers\Api\SolicitanteController;
 
 // Autenticación
 Route::post('/login', [AuthController::class, 'login']);
@@ -43,6 +44,12 @@ Route::middleware('auth:sanctum')
     ->get('/proveedores', [ProveedorController::class, 'index']);
 Route::middleware(['auth:sanctum', 'role:almacen,auxiliar,admin'])
     ->post('/proveedores', [ProveedorController::class, 'store']);
+
+// Solicitantes
+Route::middleware('auth:sanctum')
+    ->get('/solicitantes', [SolicitanteController::class, 'index']);
+Route::middleware(['auth:sanctum', 'role:almacen,auxiliar,admin'])
+    ->post('/solicitantes', [SolicitanteController::class, 'store']);
 
 // Ingresos
 Route::middleware('auth:sanctum')

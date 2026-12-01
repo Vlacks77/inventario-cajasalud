@@ -110,15 +110,57 @@
             </div>
             <div class="col-lg-6"><label>N.º de pedido / documento</label><input v-model.trim="form.numero_pedido" type="text" class="form-control" maxlength="100" placeholder="Número del documento físico"></div>
 
-            <div class="col-lg-6"><label>Responsable que solicita</label>
-              <input v-model.trim="form.solicitado_por" @input="sincronizarResponsable" type="text" class="form-control" placeholder="Nombre del solicitante" required>
-            </div>
-            <div class="col-lg-6"><label>Responsable que recibe</label>
-              <div class="receive-field">
-                <input v-model.trim="form.entregado_a" type="text" class="form-control" placeholder="Nombre del responsable que recibe" :readonly="mismoResponsable">
-                <label class="same-person-check"><input v-model="mismoResponsable" type="checkbox" @change="cambiarModoResponsable"><span>Mismo responsable que solicita</span></label>
+            <div class="col-lg-6">
+              <label>Responsable que solicita *</label>
+              <select
+                v-model="form.solicitado_por"
+                class="form-select"
+                required
+              >
+                <option value="">-- Seleccionar solicitante --</option>
+                <option
+                  v-for="s in solicitantes"
+                  :key="s.id"
+                  :value="s.nombre"
+                >
+                  {{ s.nombre }}{{ s.cargo ? ' (' + s.cargo + ')' : '' }}
+                </option>
+              </select>
+
+              <button
+                type="button"
+                class="btn btn-outline-primary btn-sm mt-2"
+                @click="alternarFormularioSolicitante"
+              >
+                {{ mostrarFormularioSolicitante ? 'Cancelar nuevo solicitante' : '+ Añadir solicitante' }}
+              </button>
+
+              <div v-if="mostrarFormularioSolicitante" class="nuevo-solicitante-box mt-2">
+                <div class="small fw-semibold text-primary mb-2">Nuevo solicitante</div>
+                <input
+                  v-model.trim="nuevoSolicitante.nombre"
+                  class="form-control form-control-sm mb-2"
+                  placeholder="Nombre y apellido *"
+                  maxlength="255"
+                  @keydown.enter.prevent="guardarSolicitante"
+                >
+                <input
+                  v-model.trim="nuevoSolicitante.cargo"
+                  class="form-control form-control-sm mb-2"
+                  placeholder="Cargo / Especialidad (opcional)"
+                  maxlength="255"
+                  @keydown.enter.prevent="guardarSolicitante"
+                >
+                <div v-if="errorSolicitante" class="alert alert-danger py-2 px-3 small mb-2">{{ errorSolicitante }}</div>
+                <button
+                  type="button"
+                  class="btn btn-primary btn-sm w-100"
+                  :disabled="guardandoSolicitante || !nuevoSolicitante.nombre"
+                  @click="guardarSolicitante"
+                >
+                  {{ guardandoSolicitante ? 'Guardando…' : 'Guardar solicitante' }}
+                </button>
               </div>
-              <small class="field-help">Desmarque la casilla cuando reciba otra persona.</small>
             </div>
             <div class="col-12"><label>Observaciones</label><textarea v-model.trim="form.observaciones" class="form-control" rows="2" placeholder="Observaciones adicionales"></textarea></div>
           </div>
@@ -128,12 +170,34 @@
       <section class="salida-section">
         <div class="section-heading"><div><span class="section-kicker">DETALLE</span><h3>Agregar productos</h3></div><span class="count-badge">{{ detalles.length }} {{ detalles.length === 1 ? 'medicamento' : 'medicamentos' }}</span></div>
         <div class="section-content">
-          <div class="row g-3">
-            <div class="col-lg-6 position-relative">
+          <div class="row g-3 align-items-start">
+            <div class="col-lg-5 position-relative">
               <label>Buscar producto *</label>
-              <div class="input-group"><span class="input-group-text search-icon">⌕</span><input ref="buscadorMedicamento" v-model="textoBusqueda" type="text" class="form-control" placeholder="Código LINAME o nombre del producto..." autocomplete="off" @input="buscarMedicamentos"></div>
+              <div class="input-group">
+                <span class="input-group-text search-icon">⌕</span>
+                <input
+                  ref="buscadorMedicamento"
+                  v-model="textoBusqueda"
+                  type="text"
+                  class="form-control"
+                  placeholder="Código LINAME o nombre del producto..."
+                  autocomplete="off"
+                  @input="buscarMedicamentos"
+                  @keydown.down.prevent="moverSeleccionResultado(1)"
+                  @keydown.up.prevent="moverSeleccionResultado(-1)"
+                  @keydown.enter.prevent="confirmarBusquedaMedicamentoEnter"
+                  @keydown.escape="mostrarResultados = false"
+                >
+              </div>
               <div v-if="mostrarResultados" class="product-results">
-                <button v-for="medicamento in resultadosMedicamentos" :key="medicamento.id" type="button" @click="seleccionarMedicamento(medicamento)">
+                <button
+                  v-for="(medicamento, idx) in resultadosMedicamentos"
+                  :key="medicamento.id"
+                  type="button"
+                  :class="{ 'active-result': idx === indiceResultadoActivo }"
+                  @mouseenter="indiceResultadoActivo = idx"
+                  @click="seleccionarMedicamento(medicamento)"
+                >
                   <strong>{{ medicamento.nombre }}</strong><small>{{ medicamento.codigo }}<span v-if="medicamento.concentracion"> · {{ medicamento.concentracion }}</span><span v-if="medicamento.forma_farmaceutica"> · {{ medicamento.forma_farmaceutica }}</span></small>
                 </button>
                 <div v-if="resultadosMedicamentos.length === 0 && !buscandoMedicamentos" class="result-empty">No se encontraron productos.</div>
@@ -141,13 +205,57 @@
               </div>
               <div v-if="medicamentoSeleccionado" class="selected-product"><div><strong>{{ medicamentoSeleccionado.nombre }}</strong><small>{{ medicamentoSeleccionado.codigo }}<span v-if="medicamentoSeleccionado.concentracion"> · {{ medicamentoSeleccionado.concentracion }}</span></small></div><button type="button" @click="limpiarSeleccionMedicamento">×</button></div>
             </div>
-            <div class="col-lg-4"><label>Lote *</label><select v-model="loteSeleccionadoId" class="form-select" :disabled="!medicamentoSeleccionado || cargandoLotes">
-              <option value="" disabled>{{ !medicamentoSeleccionado ? 'Seleccione primero un medicamento' : cargandoLotes ? 'Cargando lotes...' : 'Seleccione un lote...' }}</option>
-              <option v-for="lote in lotesDisponibles" :key="lote.id" :value="lote.id">{{ lote.codigo_lote }} — Stock: {{ lote.cantidad_actual }} — Vence: {{ formatearFecha(lote.fecha_vencimiento) }}</option>
-            </select><div v-if="loteSeleccionado" class="lot-info">Stock: <strong>{{ loteSeleccionado.cantidad_actual }}</strong> · Vence: {{ formatearFecha(loteSeleccionado.fecha_vencimiento) }}</div></div>
-            <div class="col-lg-2"><label>Cantidad *</label><input v-model.number="cantidadDetalle" type="number" min="1" :max="loteSeleccionado?.cantidad_actual || undefined" class="form-control fw-bold" :disabled="!loteSeleccionado"></div>
+            <div class="col-lg-4">
+              <label>Lote *</label>
+              <select
+                v-model="loteSeleccionadoId"
+                class="form-select"
+                :disabled="!medicamentoSeleccionado || cargandoLotes"
+                @keydown.enter.prevent="confirmarDetalleEnter"
+              >
+                <option value="" disabled>{{ !medicamentoSeleccionado ? 'Seleccione primero un medicamento' : cargandoLotes ? 'Cargando lotes...' : 'Seleccione un lote...' }}</option>
+                <option v-for="lote in lotesDisponibles" :key="lote.id" :value="lote.id">{{ lote.codigo_lote }} — Stock: {{ lote.cantidad_actual }} — Vence: {{ formatearFecha(lote.fecha_vencimiento) }}</option>
+              </select>
+              <div v-if="loteSeleccionado" class="lot-info">Stock: <strong>{{ loteSeleccionado.cantidad_actual }}</strong> · Vence: {{ formatearFecha(loteSeleccionado.fecha_vencimiento) }}</div>
+            </div>
+            <div class="col-lg-3">
+              <label>Cantidad *</label>
+              <input
+                ref="inputCantidad"
+                v-model.number="cantidadDetalle"
+                type="number"
+                min="1"
+                :max="loteSeleccionado?.cantidad_actual || undefined"
+                class="form-control fw-bold"
+                :disabled="!loteSeleccionado"
+                @keydown.enter.prevent="confirmarDetalleEnter"
+              >
+              <div class="add-actions-under-qty mt-2 d-grid gap-2">
+                <button
+                  type="button"
+                  class="btn btn-csc-orange fw-bold w-100"
+                  :disabled="!puedeAgregarDetalle || procesando"
+                  @click="agregarDetalle"
+                >
+                  {{ indiceEditando !== null ? 'Actualizar producto' : '+ Agregar producto' }}
+                </button>
+                <button
+                  v-if="indiceEditando !== null"
+                  type="button"
+                  class="btn btn-outline-csc btn-sm w-100"
+                  @click="cancelarEdicion"
+                >
+                  Cancelar edición
+                </button>
+              </div>
+              <div
+                v-if="loteSeleccionado && cantidadDetalle > loteSeleccionado.cantidad_actual"
+                class="text-danger small fw-bold mt-1"
+              >
+                La cantidad supera el stock disponible.
+              </div>
+            </div>
           </div>
-          <div class="add-actions"><button type="button" class="btn btn-csc-orange px-4 fw-bold" :disabled="!puedeAgregarDetalle || procesando" @click="agregarDetalle">{{ indiceEditando !== null ? 'Actualizar producto' : '+ Agregar producto' }}</button><button v-if="indiceEditando !== null" type="button" class="btn btn-outline-csc" @click="cancelarEdicion">Cancelar edición</button><span v-if="loteSeleccionado && cantidadDetalle > loteSeleccionado.cantidad_actual" class="text-danger small fw-bold">La cantidad supera el stock disponible.</span></div>
         </div>
       </section>
 
@@ -272,8 +380,10 @@ const medicamentoSeleccionado = ref(null)
 
 const buscandoMedicamentos = ref(false)
 const mostrarResultados = ref(false)
+const indiceResultadoActivo = ref(0)
 
 const buscadorMedicamento = ref(null)
+const inputCantidad = ref(null)
 
 let temporizadorBusqueda = null
 
@@ -350,21 +460,70 @@ const continuarNuevaSalida = () => {
 
 /*
 |--------------------------------------------------------------------------
-| RESPONSABLES
+| RESPONSABLES / SOLICITANTES
 |--------------------------------------------------------------------------
 */
 
-const mismoResponsable = ref(true)
+const solicitantes = ref([])
+const mostrarFormularioSolicitante = ref(false)
+const guardandoSolicitante = ref(false)
+const errorSolicitante = ref('')
+const nuevoSolicitante = ref({ nombre: '', cargo: '' })
 
-const sincronizarResponsable = () => {
-  if (mismoResponsable.value) {
-    form.value.entregado_a = form.value.solicitado_por
+const normalizarTexto = (valor = '') =>
+  String(valor)
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim()
+
+const cargarSolicitantes = async () => {
+  try {
+    const { data } = await axios.get('api/solicitantes')
+    solicitantes.value = Array.isArray(data) ? data : []
+  } catch (e) {
+    console.error('Error cargando solicitantes:', e)
   }
 }
 
-const cambiarModoResponsable = () => {
-  if (mismoResponsable.value) {
-    form.value.entregado_a = form.value.solicitado_por
+const alternarFormularioSolicitante = () => {
+  mostrarFormularioSolicitante.value = !mostrarFormularioSolicitante.value
+  errorSolicitante.value = ''
+  if (!mostrarFormularioSolicitante.value) {
+    nuevoSolicitante.value = { nombre: '', cargo: '' }
+  }
+}
+
+const guardarSolicitante = async () => {
+  if (!nuevoSolicitante.value.nombre?.trim()) return
+  guardandoSolicitante.value = true
+  errorSolicitante.value = ''
+
+  try {
+    const { data } = await axios.post('api/solicitantes', nuevoSolicitante.value)
+    const solicitanteGuardado = data.solicitante || data
+
+    const existe = solicitantes.value.some(s => s.id === solicitanteGuardado.id || normalizarTexto(s.nombre) === normalizarTexto(solicitanteGuardado.nombre))
+    if (!existe) {
+      solicitantes.value.push(solicitanteGuardado)
+      solicitantes.value.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es', { sensitivity: 'base' }))
+    }
+
+    form.value.solicitado_por = solicitanteGuardado.nombre
+    mostrarFormularioSolicitante.value = false
+    nuevoSolicitante.value = { nombre: '', cargo: '' }
+  } catch (error) {
+    console.error('Error guardando solicitante:', error)
+    errorSolicitante.value = error.response?.data?.message || 'Error al guardar el solicitante.'
+  } finally {
+    guardandoSolicitante.value = false
+  }
+}
+
+const clickFueraSolicitante = (evento) => {
+  const wrap = evento.target?.closest?.('.solicitante-search-wrap')
+  if (!wrap) {
+    cerrarSolicitantes()
   }
 }
 
@@ -403,7 +562,6 @@ const puedeGuardar = computed(() => {
     form.value.almacen_origen?.trim() &&
     form.value.destino_establecimiento?.trim() &&
     form.value.solicitado_por?.trim() &&
-    form.value.entregado_a?.trim() &&
     detalles.value.length > 0 &&
     detalles.value.every(detalle => Number(detalle.lote_id) > 0 && Number(detalle.cantidad) >= 1)
   )
@@ -542,6 +700,7 @@ const buscarMedicamentos = () => {
       })
 
       resultadosMedicamentos.value = respuesta.data
+      indiceResultadoActivo.value = 0
 
     } catch (e) {
       console.error(e)
@@ -558,6 +717,55 @@ const buscarMedicamentos = () => {
   }, 250)
 }
 
+const moverSeleccionResultado = (direccion) => {
+  if (!mostrarResultados.value || resultadosMedicamentos.value.length === 0) return
+  const total = resultadosMedicamentos.value.length
+  indiceResultadoActivo.value = (indiceResultadoActivo.value + direccion + total) % total
+}
+
+const confirmarBusquedaMedicamentoEnter = async () => {
+  if (mostrarResultados.value && resultadosMedicamentos.value.length > 0) {
+    const idx = indiceResultadoActivo.value >= 0 && indiceResultadoActivo.value < resultadosMedicamentos.value.length
+      ? indiceResultadoActivo.value
+      : 0
+    await seleccionarMedicamento(resultadosMedicamentos.value[idx])
+    return
+  }
+
+  // Si el usuario escribió rápido y presionó Enter antes del debounce
+  const termino = textoBusqueda.value.trim()
+  if (termino.length >= 2 && !medicamentoSeleccionado.value) {
+    clearTimeout(temporizadorBusqueda)
+    buscandoMedicamentos.value = true
+    try {
+      const respuesta = await axios.get('api/medicamentos', { params: { buscar: termino } })
+      resultadosMedicamentos.value = respuesta.data
+      indiceResultadoActivo.value = 0
+      if (resultadosMedicamentos.value.length > 0) {
+        await seleccionarMedicamento(resultadosMedicamentos.value[0])
+      } else {
+        mostrarResultados.value = true
+      }
+    } catch (e) {
+      console.error(e)
+    } finally {
+      buscandoMedicamentos.value = false
+    }
+    return
+  }
+
+  // Si ya hay un medicamento seleccionado, Enter confirma agregar el detalle
+  if (puedeAgregarDetalle.value && !procesando.value) {
+    agregarDetalle()
+  }
+}
+
+const confirmarDetalleEnter = () => {
+  if (puedeAgregarDetalle.value && !procesando.value) {
+    agregarDetalle()
+  }
+}
+
 
 /*
 |--------------------------------------------------------------------------
@@ -572,6 +780,7 @@ const seleccionarMedicamento = async (medicamento) => {
   textoBusqueda.value = ''
   resultadosMedicamentos.value = []
   mostrarResultados.value = false
+  indiceResultadoActivo.value = 0
 
   loteSeleccionadoId.value = ''
   lotesDisponibles.value = []
@@ -579,6 +788,12 @@ const seleccionarMedicamento = async (medicamento) => {
   cantidadDetalle.value = 1
 
   await cargarLotes(medicamento.id)
+
+  await nextTick()
+  if (loteSeleccionadoId.value) {
+    inputCantidad.value?.focus()
+    inputCantidad.value?.select?.()
+  }
 }
 
 
@@ -967,7 +1182,7 @@ const procesarSalida = async () => {
       destino_establecimiento: form.value.destino_establecimiento.trim(),
       numero_pedido: form.value.numero_pedido.trim() || null,
       solicitado_por: form.value.solicitado_por.trim(),
-      entregado_a: form.value.entregado_a.trim() || null,
+      entregado_a: null,
       observaciones: form.value.observaciones.trim() || null,
 
       detalle: detalles.value.map(detalle => ({
@@ -997,12 +1212,11 @@ const procesarSalida = async () => {
       establecimiento_id: '',
       numero_pedido: '',
       solicitado_por: '',
-      entregado_a: '',
+      entregado_a: null,
       observaciones: ''
     }
 
     numeroSalida.value = Number(respuesta.data?.salida?.numero_salida || 0) + 1
-    mismoResponsable.value = true
 
     detalles.value = []
 
@@ -1062,7 +1276,8 @@ onMounted(async () => {
 
   await Promise.all([
     cargarEstablecimientos(),
-    cargarSiguienteNumeroSalida()
+    cargarSiguienteNumeroSalida(),
+    cargarSolicitantes()
   ])
 
   await nextTick()
@@ -1241,8 +1456,8 @@ const cerrarSugerenciasUnidad = (evento) => {
 .salida-alert{margin:18px 22px 0}.salida-hero{background:#0b3d62;color:#fff;border-bottom:4px solid #e85d04;min-height:88px;padding:18px 22px;display:flex;align-items:center;justify-content:space-between;gap:20px}.salida-hero h2{font-size:1.45rem;margin:0 0 4px;font-weight:700}.salida-hero p{margin:0;color:rgba(255,255,255,.85);font-size:.88rem}
 .salida-note{min-width:170px;border:1px solid rgba(255,255,255,.65);text-align:center;background:#fff;color:#0b3d62;border-radius:8px;overflow:hidden}.salida-note span{display:block;background:#0b3d62;color:#fff;font-size:.68rem;font-weight:800;padding:5px}.salida-note strong{display:block;color:#e85d04;font-size:1.15rem;padding:6px}
 .salida-body{padding:22px}.salida-section{border:1px solid #dbe4eb;border-radius:11px;background:#fff;margin-bottom:20px;overflow:visible}.section-heading{min-height:66px;padding:12px 18px;border-left:4px solid #e85d04;background:#f7fafc;display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid #e1e7ed}.section-kicker{display:block;color:#e85d04;font-size:.68rem;font-weight:800;letter-spacing:.04em}.section-heading h3{margin:2px 0 0;color:#0b3d62;font-size:1.05rem}.section-content{padding:18px}.salida-section label{display:block;color:#173c5a;font-size:.78rem;font-weight:800;margin-bottom:5px}.field-help{display:block;color:#71808f;font-size:.7rem;margin-top:4px}.count-badge{background:#0b3d62;color:#fff;border-radius:999px;padding:6px 10px;font-size:.7rem;font-weight:800}
-.receive-field{display:flex;flex-direction:column;gap:7px}.same-person-check{display:flex!important;align-items:center;gap:7px;color:#667788!important;font-size:.72rem!important;font-weight:600!important;margin:0!important}.same-person-check input{accent-color:#0b3d62}
-.search-icon{background:#f1f5f8;color:#0b3d62;border-color:#ced9e2;font-weight:900}.product-results{position:absolute;z-index:1050;left:12px;right:12px;top:calc(100% + 4px);background:#fff;border:1px solid #d6e0e8;border-radius:9px;box-shadow:0 12px 25px rgba(20,48,70,.16);overflow:hidden;max-height:280px;overflow-y:auto}.product-results button{display:block;width:100%;border:0;border-bottom:1px solid #edf1f4;background:#fff;text-align:left;padding:9px 11px;color:#173c5a}.product-results button:hover{background:#eef5fa}.product-results strong,.selected-product strong{display:block}.product-results small,.selected-product small{display:block;color:#71808f;margin-top:2px}.result-empty{padding:12px;text-align:center;color:#71808f}.selected-product{margin-top:8px;padding:9px 11px;border:1px solid #dbe4eb;border-left:4px solid #e85d04;border-radius:8px;background:#f8fafc;display:flex;justify-content:space-between;align-items:center}.selected-product button{border:0;background:#fff;color:#b42318;font-size:1.1rem}.lot-info{margin-top:7px;color:#137a45;background:#edf8f1;border:1px solid #cce8d8;border-radius:7px;padding:6px 8px;font-size:.72rem}.add-actions{display:flex;align-items:center;gap:9px;margin-top:15px}.btn-outline-csc{border:1px solid #0b3d62;background:#fff;color:#0b3d62;border-radius:7px;padding:8px 13px}
+.nuevo-solicitante-box{padding:10px;background:#f7fafc;border:1px solid #d9e4eb;border-radius:8px}
+.search-icon{background:#f1f5f8;color:#0b3d62;border-color:#ced9e2;font-weight:900}.product-results{position:absolute;z-index:1050;left:12px;right:12px;top:calc(100% + 4px);background:#fff;border:1px solid #d6e0e8;border-radius:9px;box-shadow:0 12px 25px rgba(20,48,70,.16);overflow:hidden;max-height:280px;overflow-y:auto}.product-results button{display:block;width:100%;border:0;border-bottom:1px solid #edf1f4;background:#fff;text-align:left;padding:9px 11px;color:#173c5a}.product-results button:hover,.product-results button.active-result{background:#eef5fa;outline:none}.product-results strong,.selected-product strong{display:block}.product-results small,.selected-product small{display:block;color:#71808f;margin-top:2px}.result-empty{padding:12px;text-align:center;color:#71808f}.selected-product{margin-top:8px;padding:9px 11px;border:1px solid #dbe4eb;border-left:4px solid #e85d04;border-radius:8px;background:#f8fafc;display:flex;justify-content:space-between;align-items:center}.selected-product button{border:0;background:#fff;color:#b42318;font-size:1.1rem}.lot-info{margin-top:7px;color:#137a45;background:#edf8f1;border:1px solid #cce8d8;border-radius:7px;padding:6px 8px;font-size:.72rem}.add-actions{display:flex;align-items:center;gap:9px;margin-top:15px}.btn-outline-csc{border:1px solid #0b3d62;background:#fff;color:#0b3d62;border-radius:7px;padding:8px 13px}
 .salida-table{width:100%;border-collapse:collapse}.salida-table th{background:#0b3d62;color:#fff;padding:10px 9px;font-size:.76rem;text-align:left}.salida-table td{padding:10px 9px;border-bottom:1px solid #e3e9ee;color:#26394b}.salida-table td small{display:block;color:#71808f;margin-top:2px;font-size:.72rem}.salida-table tfoot td{background:#f5f8fb;border-bottom:0}.action-blue,.action-orange{border-radius:6px;padding:5px 9px;font-size:.72rem;font-weight:700;margin:0 3px}.action-blue{border:1px solid #0b3d62;background:#fff;color:#0b3d62}.action-orange{border:0;background:#e85d04;color:#fff}.empty-details{padding:28px;text-align:center;color:#71808f;background:#f8fafc}.empty-details strong,.empty-details span{display:block}.empty-details strong{color:#0b3d62;margin-bottom:3px}.salida-modal-backdrop{position:fixed;inset:0;background:rgba(15,23,42,.65);backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;z-index:1060;padding:1rem}
 .salida-modal-dialog{max-width:480px;width:100%}
 .salida-modal-content{background:#fff;border-radius:14px;overflow:hidden;box-shadow:0 20px 40px rgba(0,0,0,.22)}

@@ -7,6 +7,8 @@ use App\Models\Lote;
 use App\Models\Salida;
 use App\Models\Proveedor;
 use App\Models\Medicamento;
+use App\Http\Controllers\Api\IngresoController;
+use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -29,7 +31,7 @@ use Illuminate\Validation\ValidationException;
  *
  * Resultado contable:
  *  • Kardex / cierre mensual: refleja el ingreso y egreso del reembolso en sus
- *    columnas correspondientes (Transferencias/Ingresos y Egresos), según
+ *    columnas correspondientes (Compras Locales y Egresos), según
  *    tipo_ingreso = 'reembolso'.
  *  • Stock físico real: intacto, porque los únicos lotes afectados son los
  *    virtuales (es_reembolso = true) creados en el Paso A.
@@ -79,20 +81,22 @@ class ReembolsoInventarioService
                 )
             );
 
+            $year = (int) Carbon::parse($datos['ingreso']['fecha_ingreso'])->year;
+            $correlativo = app(IngresoController::class)->calcularSiguienteNumeroNota($year);
+
             $ingreso = Ingreso::create([
                 'proveedor_id'      => $proveedor->id,
                 'usuario_id'        => Auth::id(),
                 'almacen'           => $datos['ingreso']['almacen'],
                 'fecha_ingreso'     => $datos['ingreso']['fecha_ingreso'],
+                'numero_nota'       => 'N.º ' . $correlativo . '-RMB',
+                'correlativo_anual' => $correlativo,
                 'numero_remision'   => $datos['ingreso']['numero_remision'] ?? null,
                 'numero_factura'    => $datos['ingreso']['numero_factura']  ?? null,
                 'tipo_ingreso'      => 'reembolso',   // valor fijo para esta ruta
                 'observacion'       => $datos['ingreso']['observacion']     ?? null,
                 'recibido_por'      => $datos['ingreso']['recibido_por'],
             ]);
-
-            // El número de nota es correlativo al ID (igual que los ingresos normales).
-            $ingreso->update(['numero_nota' => 'RMB-' . $ingreso->id]);
 
             // Creamos un lote virtual por cada ítem del reembolso.
             // Es_reembolso = true impide que farmacia dispense de estos lotes.

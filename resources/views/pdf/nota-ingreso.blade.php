@@ -6,6 +6,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
 <style>
 @page { margin: 18px 22px 24px 22px; }
 body { font-family: DejaVu Sans, sans-serif; font-size: 8px; color:#222; margin:0; }

@@ -11,19 +11,13 @@
         <div>
           <strong>{{ mensajeExito }}</strong>
           <div v-if="salidaActualizadaId" class="mt-2 d-flex gap-2">
-            <button type="button" class="btn btn-sm btn-success" @click="descargar('api/reportes/salidas/' + salidaActualizadaId + '/pdf')">
-              📄 Descargar PDF Salida Actualizada
-            </button>
-            <button type="button" class="btn btn-sm btn-outline-success" @click="descargar('api/reportes/salidas/' + salidaActualizadaId + '/excel')">
-              📊 Descargar Excel Salida Actualizada
+            <button type="button" class="btn btn-sm btn-primary fw-semibold" @click="abrirPreviewPdfSalida(salidaActualizadaId, 'Salida N.º ' + salidaActualizadaId)">
+              Ver PDF Salida Actualizada
             </button>
           </div>
           <div v-if="ingresoActualizadoId" class="mt-2 d-flex gap-2">
-            <button type="button" class="btn btn-sm btn-success" @click="descargar('api/ingresos/' + ingresoActualizadoId + '/pdf')">
-              📄 Descargar PDF Ingreso Actualizado
-            </button>
-            <button type="button" class="btn btn-sm btn-outline-success" @click="descargar('api/reportes/ingresos/' + ingresoActualizadoId + '/excel')">
-              📊 Descargar Excel Ingreso Actualizado
+            <button type="button" class="btn btn-sm btn-primary fw-semibold" @click="abrirPreviewPdfIngreso(ingresoActualizadoId, 'Ingreso N.º ' + ingresoActualizadoId)">
+              Ver PDF Ingreso Actualizado
             </button>
           </div>
         </div>
@@ -35,12 +29,21 @@
       <!-- Tarjeta 1: Notas de ingreso -->
       <article class="report-card">
         <div class="report-title">Notas de ingreso</div>
-        <p>Busque por N.º de nota o documento de remisión. Puede editar notas de periodos abiertos o descargar PDF/Excel.</p>
+        <p>Busque por N.º de nota o documento de remisión. Puede ver o descargar el PDF de las notas y editarlas si el mes está abierto.</p>
         <input v-model="busIngreso" @input="cargarIngresos" class="form-control" placeholder="Ej.: N.º 1 o remisión">
         <div class="results">
           <div v-for="i in ingresos" :key="i.id" class="result-row">
             <div>
-              <strong>{{ i.numero_nota }}</strong>
+              <div class="d-flex align-items-center gap-2">
+                <strong>{{ i.numero_nota }}</strong>
+                <span
+                  v-if="i.editado"
+                  class="badge-editado"
+                  :title="i.detalle_edicion || 'Nota modificada'"
+                >
+                  Editado
+                </span>
+              </div>
               <span>{{ i.proveedor || 'Sin proveedor' }} · {{ i.fecha }}<template v-if="i.numero_remision"> · Remisión: {{ i.numero_remision }}</template></span>
             </div>
             <div class="result-actions">
@@ -51,12 +54,18 @@
                 title="Editar esta nota de ingreso"
                 @click="abrirEditarIngreso(i.id)"
               >
-                ✏️ Editar
+                Editar
               </button>
-              <span v-else-if="i.periodo_cerrado" class="badge-lock" title="Mes cerrado; no admite modificaciones">🔒 Cerrado</span>
+              <span v-else-if="i.periodo_cerrado" class="badge-lock" title="Mes cerrado; no admite modificaciones">Cerrado</span>
               <span v-else-if="i.tipo_ingreso === 'reembolso' || i.tipo_ingreso === 'apertura'" class="badge-lock" title="Tipo no editable">{{ i.tipo_ingreso === 'reembolso' ? 'Reembolso' : 'Apertura' }}</span>
-              <button class="btn-orange" @click="descargar('api/ingresos/' + i.id + '/pdf')">PDF</button>
-              <button class="btn-outline" @click="descargar('api/reportes/ingresos/' + i.id + '/excel')">Excel</button>
+              <button
+                type="button"
+                class="btn-orange"
+                title="Previsualizar y descargar PDF"
+                @click="abrirPreviewPdfIngreso(i.id, i.numero_nota)"
+              >
+                PDF
+              </button>
             </div>
           </div>
           <div v-if="busIngreso && !ingresos.length" class="empty">Sin coincidencias.</div>
@@ -66,12 +75,21 @@
       <!-- Tarjeta 2: Notas de salida -->
       <article class="report-card">
         <div class="report-title">Notas de salida</div>
-        <p>Busque por número de salida o pedido. Puede editar notas de periodos abiertos o descargar PDF/Excel.</p>
+        <p>Busque por número de salida o pedido. Puede ver o descargar el PDF de las notas y editarlas si el mes está abierto.</p>
         <input v-model="busSalida" @input="cargarSalidas" class="form-control" placeholder="Ej.: 12 o N.º pedido">
         <div class="results">
           <div v-for="s in salidas" :key="s.id" class="result-row">
             <div>
-              <strong>Salida N.º {{ s.numero_salida }}</strong>
+              <div class="d-flex align-items-center gap-2">
+                <strong>Salida N.º {{ s.numero_salida }}</strong>
+                <span
+                  v-if="s.editado"
+                  class="badge-editado"
+                  :title="s.detalle_edicion || 'Nota modificada'"
+                >
+                  Editado
+                </span>
+              </div>
               <span>{{ s.destino || 'Sin destino' }} · {{ s.fecha }}<template v-if="s.numero_pedido"> · Pedido: {{ s.numero_pedido }}</template></span>
             </div>
             <div class="result-actions">
@@ -82,12 +100,18 @@
                 title="Editar esta nota de salida"
                 @click="abrirEditarSalida(s.id)"
               >
-                ✏️ Editar
+                Editar
               </button>
-              <span v-else-if="s.periodo_cerrado" class="badge-lock" title="Mes cerrado; no admite modificaciones">🔒 Cerrado</span>
+              <span v-else-if="s.periodo_cerrado" class="badge-lock" title="Mes cerrado; no admite modificaciones">Cerrado</span>
               <span v-else-if="s.tipo_salida === 'EGRESO_REEMBOLSO'" class="badge-lock" title="Egreso de reembolso contable">Reembolso</span>
-              <button class="btn-orange" @click="descargar('api/reportes/salidas/' + s.id + '/pdf')">PDF</button>
-              <button class="btn-outline" @click="descargar('api/reportes/salidas/' + s.id + '/excel')">Excel</button>
+              <button
+                type="button"
+                class="btn-orange"
+                title="Previsualizar y descargar PDF"
+                @click="abrirPreviewPdfSalida(s.id, s.numero_salida)"
+              >
+                PDF
+              </button>
             </div>
           </div>
           <div v-if="busSalida && !salidas.length" class="empty">Sin coincidencias.</div>
@@ -181,12 +205,9 @@
     <div v-if="mostrarModalEdicion" class="modal-backdrop-custom" @click.self="cerrarEditarSalida">
       <div class="modal-dialog-custom shadow-lg">
         <div class="modal-header-custom bg-csc-blue text-white">
-          <div class="d-flex align-items-center gap-2">
-            <span class="fs-5">✏️</span>
-            <div>
-              <h5 class="m-0 fw-bold">Editar Nota de Salida N.º {{ formEdicion.numero_salida }}</h5>
-              <small class="text-white-50">El número correlativo original se conserva intacto</small>
-            </div>
+          <div>
+            <h5 class="m-0 fw-bold">Editar Nota de Salida N.º {{ formEdicion.numero_salida }}</h5>
+            <small class="text-white-50">El número correlativo original se conserva intacto</small>
           </div>
           <button type="button" class="btn-close btn-close-white" @click="cerrarEditarSalida"></button>
         </div>
@@ -249,13 +270,9 @@
                   <input v-model.trim="formEdicion.numero_pedido" type="text" class="form-control form-control-sm" placeholder="Ej. PED-2026-089">
                 </div>
 
-                <div class="col-md-6">
+                <div class="col-12">
                   <label class="form-label small fw-semibold">Solicitado por</label>
                   <input v-model.trim="formEdicion.solicitado_por" type="text" class="form-control form-control-sm" required>
-                </div>
-                <div class="col-md-6">
-                  <label class="form-label small fw-semibold">Entregado a</label>
-                  <input v-model.trim="formEdicion.entregado_a" type="text" class="form-control form-control-sm">
                 </div>
 
                 <div class="col-12">
@@ -432,12 +449,9 @@
     <div v-if="mostrarModalEdicionIngreso" class="modal-backdrop-custom">
       <div class="modal-card-custom shadow-lg">
         <div class="modal-header-custom d-flex justify-content-between align-items-center">
-          <div class="d-flex align-items-center gap-2">
-            <span class="fs-4">✏️</span>
-            <div>
-              <h5 class="mb-0 fw-bold">Editar nota de ingreso — {{ formEdicionIngreso.numero_nota }}</h5>
-              <small class="text-white-50">Subsanar errores u omisiones de ítems sin alterar el correlativo original</small>
-            </div>
+          <div>
+            <h5 class="mb-0 fw-bold">Editar nota de ingreso — {{ formEdicionIngreso.numero_nota }}</h5>
+            <small class="text-white-50">Subsanar errores u omisiones de ítems sin alterar el correlativo original</small>
           </div>
           <button type="button" class="btn-close btn-close-white" @click="cerrarEditarIngreso"></button>
         </div>
@@ -512,7 +526,7 @@
             <!-- Sección 2: Agregar nuevo ítem que faltaba -->
             <div class="card p-3 mb-3 border border-warning-subtle bg-white">
               <div class="fw-bold text-dark mb-2 small text-uppercase d-flex align-items-center gap-1">
-                <span>➕</span> Agregar ítem omitido a esta nota
+                <span>+</span> Agregar ítem omitido a esta nota
               </div>
               <div class="row g-2 align-items-end">
                 <div class="col-md-4">
@@ -717,12 +731,61 @@
         </div>
       </div>
     </div>
+
+    <!-- MODAL DE PREVISUALIZACIÓN DE DOCUMENTO PDF -->
+    <div v-if="mostrarModalPdf" class="modal-backdrop-custom modal-backdrop-pdf" @click.self="cerrarModalPdf">
+      <div class="modal-dialog-custom modal-pdf-box shadow-lg">
+        <div class="modal-header-custom modal-pdf-header bg-csc-blue text-white d-flex align-items-center justify-content-between">
+          <div class="d-flex align-items-center gap-3">
+            <h5 class="m-0 fw-bold">{{ tituloPdfModal }}</h5>
+            <span class="badge bg-white text-dark fw-semibold px-2 py-1 shadow-sm">{{ subtituloPdfModal }}</span>
+          </div>
+          <button type="button" class="btn-close btn-close-white" aria-label="Cerrar" @click="cerrarModalPdf"></button>
+        </div>
+
+        <div class="modal-body-custom modal-pdf-body p-0 flex-grow-1 position-relative d-flex flex-column bg-light">
+          <div v-if="cargandoPdf" class="text-center py-5 my-auto">
+            <div class="spinner-border text-primary" role="status" style="width: 3.5rem; height: 3.5rem;"></div>
+            <p class="mt-3 text-secondary fw-semibold fs-6">Cargando y preparando documento PDF...</p>
+          </div>
+
+          <div v-else-if="errorPdf" class="alert alert-danger m-4 text-center">
+            <p class="mb-2 fw-semibold">{{ errorPdf }}</p>
+            <button type="button" class="btn btn-secondary btn-sm" @click="cerrarModalPdf">Cerrar</button>
+          </div>
+
+          <iframe
+            v-else-if="pdfBlobUrl"
+            :src="pdfBlobUrl + '#view=FitH'"
+            class="w-100 h-100 flex-grow-1 border-0 pdf-iframe"
+            title="Visor de PDF"
+          ></iframe>
+        </div>
+
+        <div class="modal-footer modal-pdf-footer d-flex justify-content-between align-items-center bg-light px-4 py-2 border-top">
+          <span class="text-muted small">
+            Puede usar los controles integrados del visor para imprimir, rotar o ajustar el zoom.
+          </span>
+          <div class="d-flex gap-2">
+            <button type="button" class="btn btn-secondary btn-sm px-3" @click="cerrarModalPdf">Cerrar</button>
+            <button
+              v-if="pdfBlobUrl"
+              type="button"
+              class="btn btn-csc-orange btn-sm text-white fw-bold px-3"
+              @click="descargarArchivoPdfActual"
+            >
+              Descargar PDF
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
   </section>
 </template>
 
 <script setup>
 import axios from 'axios';
-import { computed, onMounted, reactive, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import { unidadesSolicitantes } from '../data/unidadesSolicitantes.js';
 
 const ingresos = ref([]);
@@ -1276,6 +1339,83 @@ const descargar = async (url, params = {}) => {
   setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
 };
 
+// Previsualización y descarga de PDF
+const mostrarModalPdf = ref(false);
+const cargandoPdf = ref(false);
+const errorPdf = ref('');
+const pdfBlobUrl = ref('');
+const tituloPdfModal = ref('Previsualización de Documento PDF');
+const subtituloPdfModal = ref('');
+const nombreDescargaPdf = ref('documento.pdf');
+
+const abrirPreviewPdfIngreso = async (id, numeroNota) => {
+  cerrarModalPdf();
+  mostrarModalPdf.value = true;
+  cargandoPdf.value = true;
+  errorPdf.value = '';
+  tituloPdfModal.value = 'Previsualización de Nota de Ingreso';
+  subtituloPdfModal.value = numeroNota ? `Nota: ${numeroNota}` : `Ingreso ID #${id}`;
+  nombreDescargaPdf.value = `Nota_Ingreso_${numeroNota || id}.pdf`.replace(/[\s\/\\]+/g, '_');
+
+  try {
+    const response = await axios.get(`api/ingresos/${id}/pdf`, { responseType: 'blob' });
+    const blob = new Blob([response.data], { type: 'application/pdf' });
+    pdfBlobUrl.value = URL.createObjectURL(blob);
+  } catch (err) {
+    console.error('Error al generar PDF de ingreso:', err);
+    errorPdf.value = 'No se pudo generar el documento PDF. Por favor, intente nuevamente.';
+  } finally {
+    cargandoPdf.value = false;
+  }
+};
+
+const abrirPreviewPdfSalida = async (id, numeroSalida) => {
+  cerrarModalPdf();
+  mostrarModalPdf.value = true;
+  cargandoPdf.value = true;
+  errorPdf.value = '';
+  tituloPdfModal.value = 'Previsualización de Nota de Salida';
+  subtituloPdfModal.value = numeroSalida ? `Salida N.º ${numeroSalida}` : `Salida ID #${id}`;
+  nombreDescargaPdf.value = `Nota_Salida_${numeroSalida || id}.pdf`.replace(/[\s\/\\]+/g, '_');
+
+  try {
+    const response = await axios.get(`api/reportes/salidas/${id}/pdf`, { responseType: 'blob' });
+    const blob = new Blob([response.data], { type: 'application/pdf' });
+    pdfBlobUrl.value = URL.createObjectURL(blob);
+  } catch (err) {
+    console.error('Error al generar PDF de salida:', err);
+    errorPdf.value = 'No se pudo generar el documento PDF. Por favor, intente nuevamente.';
+  } finally {
+    cargandoPdf.value = false;
+  }
+};
+
+const descargarArchivoPdfActual = () => {
+  if (!pdfBlobUrl.value) return;
+  const a = document.createElement('a');
+  a.href = pdfBlobUrl.value;
+  a.download = nombreDescargaPdf.value || 'documento.pdf';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+};
+
+const cerrarModalPdf = () => {
+  if (pdfBlobUrl.value) {
+    URL.revokeObjectURL(pdfBlobUrl.value);
+    pdfBlobUrl.value = '';
+  }
+  mostrarModalPdf.value = false;
+  cargandoPdf.value = false;
+  errorPdf.value = '';
+};
+
+onBeforeUnmount(() => {
+  if (pdfBlobUrl.value) {
+    URL.revokeObjectURL(pdfBlobUrl.value);
+  }
+});
+
 onMounted(() => {
   cargarIngresos();
   cargarSalidas();
@@ -1304,6 +1444,19 @@ onMounted(() => {
 .btn-edit { background: #0b3d62; color: #fff; border: 0; border-radius: 7px; padding: 6px 11px; font-size: 0.82rem; font-weight: 600; }
 .btn-edit:hover { background: #082d49; }
 .badge-lock { font-size: 0.72rem; padding: 4px 8px; border-radius: 6px; background: #e9ecef; color: #6c757d; font-weight: 600; }
+.badge-editado {
+  font-size: 0.68rem;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: #fef3c7;
+  color: #92400e;
+  border: 1px solid #fde68a;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  cursor: help;
+  line-height: 1.2;
+}
 .search-wrap { position: relative; }
 .suggestions { position: absolute; z-index: 10; background: #fff; border: 1px solid #dbe3ea; width: 100%; border-radius: 8px; box-shadow: 0 8px 18px rgba(0,0,0,.12); max-height: 220px; overflow-y: auto; }
 .suggestions button { display: block; width: 100%; text-align: left; background: #fff; border: 0; border-bottom: 1px solid #eee; padding: 8px 10px; }
@@ -1383,6 +1536,37 @@ onMounted(() => {
 }
 .suggestions-dropdown button:hover {
   background: #f1f5f9;
+}
+
+.modal-backdrop-pdf {
+  padding: 8px !important;
+}
+.modal-pdf-box {
+  width: 98vw !important;
+  max-width: 98vw !important;
+  height: 97vh !important;
+  max-height: 97vh !important;
+  border-radius: 10px;
+}
+.modal-pdf-header {
+  padding: 10px 18px !important;
+  flex-shrink: 0;
+}
+.modal-pdf-body {
+  height: calc(97vh - 95px) !important;
+  max-height: calc(97vh - 95px) !important;
+  overflow: hidden !important;
+  background-color: #525659 !important; /* Estilo de fondo neutral estándar para visores de PDF */
+}
+.modal-pdf-footer {
+  padding: 7px 18px !important;
+  flex-shrink: 0;
+}
+.pdf-iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
 }
 
 @media(max-width:850px){

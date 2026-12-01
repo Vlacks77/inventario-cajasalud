@@ -6,6 +6,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
 <style>
 @page { margin: 18px 22px 24px 22px; }
 body { font-family: DejaVu Sans, sans-serif; font-size: 8px; color:#222; margin:0; }
@@ -108,10 +109,9 @@ body { font-family: DejaVu Sans, sans-serif; font-size: 8px; color:#222; margin:
 <strong>Observaciones:</strong> {{ $salida->observaciones ?: 'Sin observaciones.' }}
 </div>
 
-<table class="signatures">
+<table class="signatures" style="width:50%; margin:28px auto 0 auto;">
 <tr>
-    <td><div class="line">Entregado por: {{ $salida->usuario?->name ?? '—' }}</div></td>
-    <td><div class="line">Recibido por: {{ $salida->entregado_a ?: '—' }}</div></td>
+    <td style="width:100%; text-align:center;"><div class="line">Entregado por: {{ $salida->usuario?->name ?? '—' }}</div></td>
 </tr>
 </table>
 

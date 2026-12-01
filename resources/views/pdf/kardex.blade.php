@@ -6,6 +6,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
 <style>
 @page { margin: 18px 22px 24px 22px; }
 body { font-family: DejaVu Sans, sans-serif; font-size: 8px; color:#222; margin:0; }
@@ -70,9 +71,19 @@ body { font-family: DejaVu Sans, sans-serif; font-size: 8px; color:#222; margin:
 </thead>
 <tbody>
 @forelse($mov as $m)
+@php
+    $esIngreso = in_array($m['tipo'], ['INGRESO', 'REEMBOLSO_INGRESO'], true);
+    $etiquetaTipo = match ($m['tipo']) {
+        'INGRESO' => 'Ingreso',
+        'SALIDA' => 'Salida',
+        'REEMBOLSO_INGRESO' => 'Ingreso (Reembolso)',
+        'EGRESO_REEMBOLSO' => 'Egreso (Reembolso)',
+        default => $m['tipo'],
+    };
+@endphp
 <tr>
 <td>{{ \Carbon\Carbon::parse($m['fecha'])->format('d/m/Y') }}</td>
-<td class="c {{ $m['tipo'] === 'INGRESO' ? 'badge-ingreso' : 'badge-salida' }}">{{ $m['tipo'] }}</td>
+<td class="c {{ $esIngreso ? 'badge-ingreso' : 'badge-salida' }}">{{ $etiquetaTipo }}</td>
 <td>{{ $m['referencia'] }}</td>
 <td>{{ $m['lote'] }}</td>
 <td class="r">{{ $m['entrada'] ? number_format($m['entrada'],0,',','.') : '—' }}</td>

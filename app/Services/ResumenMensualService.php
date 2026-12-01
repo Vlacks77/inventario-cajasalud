@@ -342,10 +342,9 @@ class ResumenMensualService
                 foreach ($movSalidas as $s) {
                     $f = $s->salida?->fecha_salida;
                     if ($f && Carbon::parse($f)->lt($desde)) {
+                        if ($s->salida?->tipo_salida === 'EGRESO_REEMBOLSO') continue;
                         $q = (float) $s->cantidad;
-                        $precio = $s->salida?->tipo_salida === 'EGRESO_REEMBOLSO'
-                            ? (float) ($s->precio_unitario_reembolso ?? 0)
-                            : (float) optional($movLotes->firstWhere('id', $s->lote_id))->precio_unitario;
+                        $precio = (float) optional($movLotes->firstWhere('id', $s->lote_id))->precio_unitario;
                         $saq -= $q;
                         $sai -= $q * $precio;
                     }
@@ -362,7 +361,7 @@ class ResumenMensualService
                 $q = (float) $l->cantidad_inicial;
                 $imp = (float) $l->importe_total;
 
-                if (in_array($l->ingreso->tipo_ingreso, ['transferencia', 'transferencia_regional', 'reembolso'], true)) {
+                if (in_array($l->ingreso->tipo_ingreso, ['transferencia', 'transferencia_regional'], true)) {
                     $trq += $q;
                     $tri += $imp;
                 } else {

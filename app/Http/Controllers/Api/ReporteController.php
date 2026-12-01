@@ -36,6 +36,16 @@ class ReporteController extends Controller
                 $periodo = $i->fecha_ingreso ? Carbon::parse($i->fecha_ingreso)->format('Y-m') : null;
                 $periodoCerrado = $periodo ? isset($periodosCerrados[$periodo]) : false;
                 $esRestringido = in_array($i->tipo_ingreso, ['apertura', 'reembolso']);
+                $obs = (string) ($i->observacion ?? '');
+                $esEditado = (bool) ($i->editado || str_contains($obs, 'Modificado el'));
+                $detalleEdicion = null;
+                if ($esEditado) {
+                    if (preg_match_all('/Modificado el [^|]+/i', $obs, $m) && !empty($m[0])) {
+                        $detalleEdicion = trim(end($m[0]));
+                    } else {
+                        $detalleEdicion = 'Nota modificada';
+                    }
+                }
 
                 return [
                     'id'              => $i->id,
@@ -46,6 +56,8 @@ class ReporteController extends Controller
                     'tipo_ingreso'    => $i->tipo_ingreso,
                     'periodo_cerrado' => $periodoCerrado,
                     'puede_editar'    => !$periodoCerrado && !$esRestringido,
+                    'editado'         => $esEditado,
+                    'detalle_edicion' => $detalleEdicion,
                 ];
             });
     }
@@ -72,6 +84,16 @@ class ReporteController extends Controller
                 $periodo = $s->fecha_salida ? Carbon::parse($s->fecha_salida)->format('Y-m') : null;
                 $periodoCerrado = $periodo ? isset($periodosCerrados[$periodo]) : false;
                 $esReembolso = $s->tipo_salida === 'EGRESO_REEMBOLSO';
+                $obs = (string) ($s->observaciones ?? '');
+                $esEditado = (bool) ($s->editado || str_contains($obs, 'Modificado el'));
+                $detalleEdicion = null;
+                if ($esEditado) {
+                    if (preg_match_all('/Modificado el [^|]+/i', $obs, $m) && !empty($m[0])) {
+                        $detalleEdicion = trim(end($m[0]));
+                    } else {
+                        $detalleEdicion = 'Nota modificada';
+                    }
+                }
 
                 return [
                     'id'              => $s->id,
@@ -82,6 +104,8 @@ class ReporteController extends Controller
                     'tipo_salida'     => $s->tipo_salida,
                     'periodo_cerrado' => $periodoCerrado,
                     'puede_editar'    => !$periodoCerrado && !$esReembolso,
+                    'editado'         => $esEditado,
+                    'detalle_edicion' => $detalleEdicion,
                 ];
             });
     }
@@ -175,14 +199,20 @@ class ReporteController extends Controller
             }
             foreach($l->detalleSalidas as $d){
                 $s=$d->salida;
-                if($s && (!$desde||$s->fecha_salida >= $desde)&&(!$hasta||$s->fecha_salida <=$hasta)) {
+                if($s && $s->estado === 'ACTIVA' && (!$desde||$s->fecha_salida >= $desde)&&(!$hasta||$s->fecha_salida <=$hasta)) {
                     $tipo = $s->tipo_salida === 'EGRESO_REEMBOLSO' ? 'EGRESO_REEMBOLSO' : 'SALIDA';
                     $ref = $s->tipo_salida === 'EGRESO_REEMBOLSO' ? 'Reembolso N.º '.$s->numero_salida : 'Salida N.º '.$s->numero_salida;
                     $mov[]=['fecha'=>$s->fecha_salida,'tipo'=>$tipo,'referencia'=>$ref,'lote'=>$l->codigo_lote,'entrada'=>0,'salida'=>$d->cantidad,'usuario'=>$s->usuario?->name ?? 'Sin trazabilidad'];
                 }
             }
         }
-        usort($mov,fn($a,$b)=>strcmp($a['fecha'],$b['fecha'])); $stock=0; foreach($mov as &$m){$stock += $m['entrada']-$m['salida'];$m['stock']=$stock;} return Pdf::loadView('pdf.kardex',compact('producto','mov','desde','hasta'))->setPaper('letter','portrait')->download('kardex-'.$producto->codigo.'.pdf', ['Content-Type' => 'application/pdf']);
+        usort($mov, function($a, $b) {
+            $cmp = strcmp((string) $a['fecha'], (string) $b['fecha']);
+            if ($cmp !== 0) return $cmp;
+            // En la misma fecha, primero entradas y luego salidas
+            return ($a['entrada'] > 0 ? 0 : 1) <=> ($b['entrada'] > 0 ? 0 : 1);
+        });
+        $stock=0; foreach($mov as &$m){$stock += $m['entrada']-$m['salida'];$m['stock']=$stock;} return Pdf::loadView('pdf.kardex',compact('producto','mov','desde','hasta'))->setPaper('letter','portrait')->download('kardex-'.$producto->codigo.'.pdf', ['Content-Type' => 'application/pdf']);
     }
     private function montoEnLetras(float $monto): string
     {

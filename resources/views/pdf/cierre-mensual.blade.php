@@ -7,7 +7,7 @@
         return number_format($num, $dec, ',', '.');
     };
 @endphp
-<!doctype html><html><head><meta charset="utf-8"><style>
+<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Type" content="text/html; charset=utf-8"/><style>
 @page{margin:18px 16px} body{font-family:DejaVu Sans;font-size:6px;color:#222}.head{display:flex;align-items:center;border-bottom:2px solid #0b3d62;padding-bottom:6px}.logo{width:48px;height:auto;margin-right:10px}.title{font-size:13px;color:#0b3d62;font-weight:bold}.sub{font-size:7px}.t{width:100%;border-collapse:collapse;margin-top:8px}.t th,.t td{border:1px solid #aaa;padding:2px}.t th{background:#0b3d62;color:#fff;text-align:center}.group{background:#eef3f7;font-weight:bold}.r{text-align:right}.c{text-align:center}.section{font-size:9px;color:#0b3d62;font-weight:bold;margin-top:12px}.foot{margin-top:8px;font-size:6px;color:#667788}.seal{display:inline-block;width:48px;margin-right:10px;text-align:center;color:#0b3d62;font-weight:bold;font-size:8px;border:1px solid #0b3d62;padding:8px 2px}
 </style></head><body>
 <div class="head">

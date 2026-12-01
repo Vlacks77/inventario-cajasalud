@@ -22,11 +22,15 @@ class Ingreso extends Model
         'observacion',
         'recibido_por',
         'autorizado_por',
+        'editado',
     ];
 
     protected function casts(): array
     {
-        return ['fecha_ingreso' => 'date'];
+        return [
+            'fecha_ingreso' => 'date',
+            'editado' => 'boolean',
+        ];
     }
 
     public function proveedor(): BelongsTo { return $this->belongsTo(Proveedor::class); }

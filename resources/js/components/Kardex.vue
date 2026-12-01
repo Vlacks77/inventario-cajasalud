@@ -48,6 +48,8 @@
               <option value="">Ingresos + salidas</option>
               <option value="INGRESO">Solo ingresos</option>
               <option value="SALIDA">Solo salidas</option>
+              <option value="REEMBOLSO_INGRESO">Solo ingresos por reembolso</option>
+              <option value="EGRESO_REEMBOLSO">Solo egresos por reembolso</option>
             </select>
           </label>
           <label>
@@ -98,7 +100,7 @@
               <td colspan="13" class="empty-row">No se encontraron movimientos con esos filtros.</td>
             </tr>
             <tr v-for="fila in kardex" :key="fila.id">
-              <td><span class="movement-pill" :class="fila.tipo === 'SALIDA' ? 'movement-pill-out' : 'movement-pill-in'">{{ fila.tipo }}</span></td>
+              <td><span class="movement-pill" :class="esSalida(fila.tipo) ? 'movement-pill-out' : 'movement-pill-in'">{{ etiquetaTipo(fila.tipo) }}</span></td>
               <td>
                 {{ fecha(fila.fecha) }}
                 <small v-if="fila.registrado_en">{{ fechaHora(fila.registrado_en) }}</small>
@@ -109,7 +111,7 @@
               </td>
               <td>
                 {{ fila.referencia || '—' }}
-                <small v-if="fila.documento">{{ fila.tipo === 'SALIDA' ? 'Pedido' : 'Rem.' }} {{ fila.documento }}</small>
+                <small v-if="fila.documento">{{ esSalida(fila.tipo) ? 'Pedido' : 'Rem.' }} {{ fila.documento }}</small>
               </td>
               <td>{{ fila.partida || '—' }}</td>
               <td class="code-cell">{{ fila.codigo || '—' }}</td>
@@ -120,7 +122,7 @@
               <td>{{ fila.procedencia || '—' }}</td>
               <td>{{ fila.lote || '—' }}</td>
               <td>{{ fecha(fila.vencimiento) }}</td>
-              <td class="text-end" :class="fila.tipo === 'SALIDA' ? 'quantity-out' : 'quantity-in'">{{ fila.tipo === 'SALIDA' ? '−' : '+' }}{{ fila.cantidad }}</td>
+              <td class="text-end" :class="esSalida(fila.tipo) ? 'quantity-out' : 'quantity-in'">{{ esSalida(fila.tipo) ? '−' : '+' }}{{ fila.cantidad }}</td>
               <td class="text-end">{{ monedaPrecio(fila.precio_unitario) }}</td>
               <td class="text-end fw-bold">{{ moneda(fila.total) }}</td>
             </tr>
@@ -151,6 +153,23 @@ const filtros = reactive({
 });
 
 const filtrosActivos = computed(() => Object.values(filtros).some(Boolean));
+
+const esSalida = tipo => tipo === 'SALIDA' || tipo === 'EGRESO_REEMBOLSO';
+
+const etiquetaTipo = tipo => {
+  switch (tipo) {
+    case 'INGRESO':
+      return 'Ingreso';
+    case 'SALIDA':
+      return 'Salida';
+    case 'REEMBOLSO_INGRESO':
+      return 'Ingreso (Reembolso)';
+    case 'EGRESO_REEMBOLSO':
+      return 'Egreso (Reembolso)';
+    default:
+      return tipo || '—';
+  }
+};
 
 const moneda = n => new Intl.NumberFormat('es-BO', {
   style: 'currency',

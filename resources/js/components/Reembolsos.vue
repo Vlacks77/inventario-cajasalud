@@ -49,9 +49,9 @@
           </p>
         </div>
         <div class="hero-badge-box">
-          <span class="badge-label">TIPO DE PROCESO</span>
-          <strong>REEMBOLSO CONTABLE</strong>
-          <small class="text-white-50">Cálculo Automático CPP</small>
+          <span class="badge-label">N.º DE NOTA DE REEMBOLSO</span>
+          <strong class="text-warning">{{ siguienteNumeroNota }}</strong>
+          <small class="text-white-50">Correlativo unificado</small>
         </div>
       </div>
 
@@ -76,6 +76,17 @@
             </div>
 
             <div class="col-md-3">
+              <label class="form-label fw-semibold">N.º de nota (Correlativo)</label>
+              <input
+                :value="siguienteNumeroNota"
+                type="text"
+                class="form-control fw-bold bg-light"
+                readonly
+              >
+              <small class="text-muted">Correlativo unificado (-RMB).</small>
+            </div>
+
+            <div class="col-md-3">
               <label class="form-label fw-semibold">Almacén de origen <span class="text-danger">*</span></label>
               <input
                 v-model.trim="form.ingreso.almacen"
@@ -97,7 +108,7 @@
               >
             </div>
 
-            <div class="col-md-3">
+            <div class="col-md-6">
               <label class="form-label fw-semibold">Identificador de Proveedor / Grupo</label>
               <input
                 v-model.trim="form.proveedor.nombre"
@@ -503,7 +514,7 @@
                   <small class="text-muted">DEPARTAMENTO DE ALMACENES Y FARMACIA</small>
                 </div>
                 <div class="text-end">
-                  <span class="badge bg-dark fs-6">{{ ultimoResultado?.ingreso?.numero_nota || 'RMB' }}</span>
+                  <span class="badge bg-dark fs-6">{{ ultimoResultado?.ingreso?.numero_nota || siguienteNumeroNota }}</span>
                   <div class="small text-muted">Salida N.º {{ ultimoResultado?.salida?.numero_salida }}</div>
                 </div>
               </div>
@@ -610,7 +621,7 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import axios from 'axios';
 
 const props = defineProps({
@@ -670,8 +681,26 @@ const intentoGuardar = ref(false);
 const mensajeExito = ref('');
 const errorGeneral = ref('');
 const ultimoResultado = ref(null);
+const siguienteNumeroNota = ref('Consultando…');
 const mostrarModalConfirmacion = ref(false);
 const mostrarComprobanteModal = ref(false);
+
+const consultarSiguienteNumero = async () => {
+  try {
+    const fecha = form.value.ingreso.fecha_ingreso || fechaHoy();
+    const { data } = await axios.get('api/ingresos/siguiente-numero', {
+      params: { tipo: 'reembolso', fecha },
+    });
+    siguienteNumeroNota.value = data.numero_nota || '';
+  } catch (err) {
+    console.error('Error consultando siguiente correlativo:', err);
+    siguienteNumeroNota.value = '—';
+  }
+};
+
+watch(() => form.value.ingreso.fecha_ingreso, () => {
+  consultarSiguienteNumero();
+});
 
 let searchTimer = null;
 
@@ -926,6 +955,9 @@ const ejecutarGuardado = async () => {
     ultimoResultado.value = data;
     mensajeExito.value = `${data.message} (Nota Ingreso: ${data.ingreso?.numero_nota}, Salida Consolidada N.º ${data.salida?.numero_salida}).`;
 
+    // Actualizamos el siguiente correlativo para futuras notas
+    await consultarSiguienteNumero();
+
     // Scroll arriba para ver la confirmación
     window.scrollTo({ top: 0, behavior: 'smooth' });
   } catch (err) {
@@ -944,12 +976,14 @@ const descargarPdfIngreso = async () => {
   const ingresoId = ultimoResultado.value?.ingreso?.id;
   if (!ingresoId) return;
 
+  const numNota = String(ultimoResultado.value?.ingreso?.numero_nota || `RMB-${ingresoId}`).replace(/[^a-zA-Z0-9_-]/g, '_');
+
   try {
     const { data } = await axios.get(`api/ingresos/${ingresoId}/pdf`, { responseType: 'blob' });
     const url = URL.createObjectURL(new Blob([data], { type: 'application/pdf' }));
     const a = document.createElement('a');
     a.href = url;
-    a.download = `nota-ingreso-RMB-${ingresoId}.pdf`;
+    a.download = `nota-ingreso-${numNota}.pdf`;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -994,6 +1028,7 @@ const reiniciarFormulario = () => {
   form.value = nuevoFormulario();
   intentoGuardar.value = false;
   errorGeneral.value = '';
+  consultarSiguienteNumero();
   // Mantenemos ultimoResultado para no perder botones si se desea volver a imprimir
 };
 
@@ -1006,6 +1041,7 @@ const handleClickFuera = (e) => {
 
 onMounted(() => {
   document.addEventListener('click', handleClickFuera);
+  consultarSiguienteNumero();
 });
 
 onBeforeUnmount(() => {

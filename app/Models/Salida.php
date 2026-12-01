@@ -24,6 +24,7 @@ class Salida extends Model
         'tipo_salida',          // 'normal' | 'EGRESO_REEMBOLSO'
         'movimiento_origen_id', // FK nullable → ingresos.id (solo para EGRESO_REEMBOLSO)
         'usuario_id',
+        'editado',
     ];
 
     /**
@@ -35,6 +36,7 @@ class Salida extends Model
     {
         return [
             'fecha_salida' => 'date',
+            'editado' => 'boolean',
         ];
     }
 

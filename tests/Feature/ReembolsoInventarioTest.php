@@ -124,6 +124,8 @@ class ReembolsoInventarioTest extends TestCase
 
         // Verificaciones de Ingreso
         $this->assertEquals('reembolso', $ingresoRmb->tipo_ingreso);
+        $this->assertMatchesRegularExpression('/^N\.º \d+-RMB$/', $ingresoRmb->numero_nota);
+        $this->assertNotNull($ingresoRmb->correlativo_anual);
         $this->assertEquals(2, $ingresoRmb->lotes->count());
 
         // Verificación de los lotes virtuales del reembolso: cantidad_actual debe ser 0 y es_reembolso = true
@@ -232,7 +234,25 @@ class ReembolsoInventarioTest extends TestCase
         $this->assertEquals(40, $egresoMov['cantidad']);
         $this->assertEquals(10.00, (float)$egresoMov['precio_unitario']);
 
-        // 2. Verificar en Preview de Cierre Mensual
+        // 1b. Verificar filtros dedicados de Kardex para reembolso
+        $kardexRmbIn = $this->getJson("/api/kardex?buscar={$this->medicamento->codigo}&tipo=REEMBOLSO_INGRESO");
+        $kardexRmbIn->assertStatus(200);
+        $this->assertCount(1, $kardexRmbIn->json());
+        $this->assertEquals('REEMBOLSO_INGRESO', $kardexRmbIn->json('0.tipo'));
+
+        $kardexRmbOut = $this->getJson("/api/kardex?buscar={$this->medicamento->codigo}&tipo=EGRESO_REEMBOLSO");
+        $kardexRmbOut->assertStatus(200);
+        $this->assertCount(1, $kardexRmbOut->json());
+        $this->assertEquals('EGRESO_REEMBOLSO', $kardexRmbOut->json('0.tipo'));
+
+        // 2. Verificar en Inventario que el stock físico no se duplicó ni alteró (neto 0)
+        $invResponse = $this->getJson("/api/inventario?buscar={$this->medicamento->codigo}");
+        $invResponse->assertStatus(200);
+        $invMed = collect($invResponse->json())->firstWhere('id', $this->medicamento->id);
+        $this->assertNotNull($invMed);
+        $this->assertEquals(0, $invMed['stock_total'], 'El stock físico en inventario debe permanecer intacto (neto 0)');
+
+        // 3. Verificar en Preview de Cierre Mensual
         $cierreResponse = $this->getJson('/api/cierres-mensuales/preview?periodo=2026-10&almacen=REGIONAL+LA+PAZ');
         $cierreResponse->assertStatus(200);
 
@@ -240,11 +260,26 @@ class ReembolsoInventarioTest extends TestCase
         $detalleMed = $detalles->firstWhere('medicamento_id', $this->medicamento->id);
 
         $this->assertNotNull($detalleMed, 'El medicamento debe estar presente en el detalle del cierre mensual');
-        // Debe sumarse en la columna transferencia (ingreso) y en egreso
-        $this->assertEquals(40, $detalleMed['transferencia_cantidad']);
-        $this->assertEquals(400.00, (float)$detalleMed['transferencia_importe']);
+        // Debe sumarse en la columna compras locales (ingreso) y en egreso (egreso inmediato de reembolso)
+        $this->assertEquals(0, $detalleMed['transferencia_cantidad']);
+        $this->assertEquals(0.00, (float)$detalleMed['transferencia_importe']);
+        $this->assertEquals(40, $detalleMed['compra_local_cantidad']);
+        $this->assertEquals(400.00, (float)$detalleMed['compra_local_importe']);
         $this->assertEquals(40, $detalleMed['egreso_cantidad']);
         $this->assertEquals(400.00, (float)$detalleMed['egreso_importe']);
+        $this->assertEquals(0, $detalleMed['saldo_mes_cantidad'], 'El saldo del mes debe mantenerse en 0 (neto 0 del reembolso)');
+    }
+
+    public function test_endpoint_siguiente_numero_con_tipo_reembolso(): void
+    {
+        $response = $this->actingAs($this->user, 'sanctum')
+            ->getJson('/api/ingresos/siguiente-numero?tipo=reembolso&fecha=2026-11-19');
+
+        $response->assertStatus(200)
+            ->assertJsonStructure(['numero_nota', 'correlativo', 'gestion']);
+
+        $this->assertStringEndsWith('-RMB', $response->json('numero_nota'));
+        $this->assertStringStartsWith('N.º ', $response->json('numero_nota'));
     }
 }
 

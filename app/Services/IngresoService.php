@@ -191,6 +191,7 @@ class IngresoService
             $updateData = [
                 'proveedor_id' => $proveedorId,
                 'observacion'  => $observacionFinal,
+                'editado'      => true,
             ];
 
             if (!empty($cabecera['almacen'])) {
